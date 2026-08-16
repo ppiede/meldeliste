@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meldeliste / Fragen-Warteschlange</title>
+    <!-- QR-Code Bibliothek -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --accent-green: #10b981;
+            --danger: #ef4444;
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            padding: 16px;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: var(--card-bg);
+            border-radius: 16px;
+            box-shadow: var(--shadow-lg);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            height: fit-content;
+        }
+
+        header {
+            text-align: center;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 16px;
+            position: relative;
+        }
+
+        header h1 {
+            font-size: 1.5rem;
+            color: var(--text-main);
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        header p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        /* QR-Code Box */
+        .qr-toggle-btn {
+            margin-top: 10px;
+            background-color: #f1f5f9;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 0.85rem;
+            color: var(--primary);
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .qr-toggle-btn:hover {
+            background-color: #e2e8f0;
+        }
+
+        .qr-modal {
+            display: none;
+            background-color: #f8fafc;
+            border: 2px dashed var(--primary);
+            border-radius: 12px;
+            padding: 16px;
+            margin-top: 12px;
+            text-align: center;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .qr-modal.active {
+            display: flex;
+        }
+
+        #qrcode img {
+            margin: 0 auto;
+            border-radius: 8px;
+            padding: 6px;
+            background: white;
+            box-shadow: var(--shadow-sm);
+        }
+
+        /* Config-Hinweis Banner */
+        .config-banner {
+            background-color: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e40af;
+            font-size: 0.8rem;
+            padding: 8px 12px;
+            border-radius: 8px;
+            line-height: 1.4;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .input-group input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 2px solid var(--border-color);
+            border-radius: 10px;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s ease;
+        }
+
+        .input-group input:focus {
+            border-color: var(--primary);
+        }
+
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-danger {
+            background-color: #fee2e2;
+            color: var(--danger);
+        }
+
+        .btn-danger:hover {
+            background-color: #fca5a5;
+            color: #991b1b;
+        }
+
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .counter-badge {
+            background-color: var(--border-color);
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            padding: 2px 8px;
+            border-radius: 12px;
+        }
+
+        /* Aktuell Dran Box */
+        .current-turn-card {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+            border: 2px solid #a7f3d0;
+            border-radius: 12px;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .current-turn-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .current-turn-label {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #047857;
+        }
+
+        .current-turn-name {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: #065f46;
+        }
+
+        .current-turn-time {
+            font-size: 0.8rem;
+            color: #047857;
+            opacity: 0.8;
+        }
+
+        /* Liste der Nachfolgenden */
+        .queue-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 300px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .queue-item {
+            background-color: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .queue-item-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .position-badge {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background-color: #f1f5f9;
+            color: var(--text-muted);
+            font-weight: 700;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .queue-item-name {
+            font-weight: 600;
+            color: var(--text-main);
+            font-size: 1rem;
+        }
+
+        .queue-item-time {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .btn-delete {
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            cursor: pointer;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            font-size: 1.1rem;
+        }
+
+        .btn-delete:hover {
+            background-color: #fee2e2;
+            color: var(--danger);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 30px 10px;
+            color: var(--text-muted);
+            font-style: italic;
+            background-color: #f8fafc;
+            border: 2px dashed var(--border-color);
+            border-radius: 12px;
+        }
+
+        .footer-actions {
+            border-top: 1px solid var(--border-color);
+            padding-top: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sync-status {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--accent-green);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>✋ Meldeliste & Fragen-Queue</h1>
+        <p>Trage dich ein, um an die Reihe zu kommen.</p>
+        
+        <button class="qr-toggle-btn" onclick="toggleQR()">
+            📱 QR-Code für Schüler-iPads anzeigen
+        </button>
+
+        <div class="qr-modal" id="qrModal">
+            <div id="qrcode"></div>
+            <p style="font-size: 0.8rem; color: var(--text-muted);">
+                Scannen, um die Meldeliste direkt auf dem iPad zu öffnen.
+            </p>
+        </div>
+    </header>
+
+    <!-- Eingabeformular -->
+    <form id="raiseHandForm" class="input-group">
+        <input type="text" id="studentName" placeholder="Dein Name..." required maxlength="30" autocomplete="off">
+        <button type="submit" class="btn btn-primary">Melden</button>
+    </form>
+
+    <!-- Bereich: Aktuell Dran -->
+    <div id="currentTurnSection" style="display: none;">
+        <div class="section-title">
+            <span>🟢 Aktuell an der Reihe</span>
+        </div>
+        <div class="current-turn-card">
+            <div class="current-turn-info">
+                <span class="current-turn-label">Ist als Erste(r) dran</span>
+                <span class="current-turn-name" id="currentTurnName">-</span>
+                <span class="current-turn-time" id="currentTurnTime">-</span>
+            </div>
+            <button class="btn-delete" title="Erledigt / Entfernen" onclick="removeStudent(0)">✖</button>
+        </div>
+    </div>
+
+    <!-- Bereich: Warteschlange -->
+    <div>
+        <div class="section-title">
+            <span>📋 Warteliste</span>
+            <span class="counter-badge" id="queueCount">0 Personen</span>
+        </div>
+        
+        <ul class="queue-list" id="queueList"></ul>
+
+        <div class="empty-state" id="emptyState">
+            Es sind aktuell keine Fragen offen.
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer-actions">
+        <div class="sync-status">
+            <span class="status-dot"></span> Auto-Sync aktiv
+        </div>
+        <button class="btn btn-danger" onclick="clearAll()" style="font-size: 0.85rem; padding: 8px 12px;">
+            🗑️ Alle Löschen
+        </button>
+    </div>
+</div>
+
+<script>
+    /* 
+     ===================================================================
+     EINSTELLUNGEN FÜR DEINE CLOUD-DATENBANK (JSONBin.io)
+     Trage hier deine Keys ein, damit alle iPads synchronisiert werden.
+     ===================================================================
+    */
+    const JSONBIN_BIN_ID = "DEINE_BIN_ID_HIER";    // Z.B. "65e12345a1b2c3d4e5f67890"
+    const JSONBIN_API_KEY = "DEIN_API_KEY_HIER";   // Z.B. "$2a$10$abcdef1234567890..."
+
+    const STORAGE_KEY = 'classroom_queue_data';
+    let queue = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+
+    const form = document.getElementById('raiseHandForm');
+    const input = document.getElementById('studentName');
+    const currentTurnSection = document.getElementById('currentTurnSection');
+    const currentTurnName = document.getElementById('currentTurnName');
+    const currentTurnTime = document.getElementById('currentTurnTime');
+    const queueList = document.getElementById('queueList');
+    const emptyState = document.getElementById('emptyState');
+    const queueCount = document.getElementById('queueCount');
+
+    // QR Code Generator
+    let qrGenerated = false;
+    function toggleQR() {
+        const qrModal = document.getElementById('qrModal');
+        qrModal.classList.toggle('active');
+
+        if (!qrGenerated) {
+            // Verwendet die aktuelle Web-Adresse des gehosteten Frames
+            const pageUrl = window.location.href;
+            new QRCode(document.getElementById("qrcode"), {
+                text: pageUrl,
+                width: 150,
+                height: 150,
+                colorDark : "#4f46e5",
+                colorLight : "#ffffff"
+            });
+            qrGenerated = true;
+        }
+    }
+
+    // Speichern local + optional Cloud Sync
+    async function saveData() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ queue: queue }));
+        render();
+
+        // Cloud-Sync wenn eingerichtet
+        if (JSONBIN_BIN_ID !== "DEINE_BIN_ID_HIER" && JSONBIN_API_KEY !== "DEIN_API_KEY_HIER") {
+            try {
+                await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Master-Key': JSONBIN_API_KEY
+                    },
+                    body: JSON.stringify({ queue: queue })
+                });
+            } catch (e) {
+                console.error("Cloud-Sync Fehler:", e);
+            }
+        }
+    }
+
+    // Daten aus der Cloud abrufen (Polling alle 3 Sekunden)
+    async function fetchCloudData() {
+        if (JSONBIN_BIN_ID === "DEINE_BIN_ID_HIER") return;
+
+        try {
+            const res = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}/latest`, {
+                headers: {
+                    'X-Master-Key': JSONBIN_API_KEY
+                }
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (Array.isArray(data.record.queue)) {
+                    queue = data.record.queue;
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify({ queue: queue }));
+                    render();
+                }
+            }
+        } catch (e) {
+            console.error("Fetch Fehler:", e);
+        }
+    }
+
+    // Regelmäßig Cloud abfragen
+    setInterval(fetchCloudData, 3000);
+
+    // Formular-Absenden
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = input.value.trim();
+        if (!name) return;
+
+        const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        queue.push({ id: Date.now(), name: name, time: timeStr });
+        input.value = '';
+        saveData();
+    });
+
+    function removeStudent(index) {
+        queue.splice(index, 1);
+        saveData();
+    }
+
+    function clearAll() {
+        if (queue.length === 0) return;
+        if (confirm("Möchtest du wirklich alle Meldungen löschen?")) {
+            queue = [];
+            saveData();
+        }
+    }
+
+    function render() {
+        if (queue.length === 0) {
+            currentTurnSection.style.display = 'none';
+            queueList.style.display = 'none';
+            emptyState.style.display = 'block';
+            queueCount.textContent = '0 Personen';
+            return;
+        }
+
+        emptyState.style.display = 'none';
+        queueCount.textContent = queue.length + ' Person' + (queue.length > 1 ? 'en' : '');
+
+        const current = queue[0];
+        currentTurnName.textContent = current.name;
+        currentTurnTime.textContent = 'Gemeldet um ' + current.time;
+        currentTurnSection.style.display = 'block';
+
+        queueList.innerHTML = '';
+        if (queue.length > 1) {
+            queueList.style.display = 'flex';
+            for (let i = 1; i < queue.length; i++) {
+                const item = queue[i];
+                const li = document.createElement('li');
+                li.className = 'queue-item';
+                li.innerHTML = `
+                    <div class="queue-item-left">
+                        <div class="position-badge">${i + 1}</div>
+                        <div>
+                            <div class="queue-item-name">${escapeHtml(item.name)}</div>
+                            <div class="queue-item-time">Gemeldet um ${item.time}</div>
+                        </div>
+                    </div>
+                    <button class="btn-delete" title="Löschen" onclick="removeStudent(${i})">✖</button>
+                `;
+                queueList.appendChild(li);
+            }
+        } else {
+            queueList.style.display = 'none';
+        }
+    }
+
+    function escapeHtml(text) {
+        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    render();
+    fetchCloudData();
+</script>
+
+</body>
+</html>
